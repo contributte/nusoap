@@ -3199,7 +3199,7 @@ class soap_transport_http extends nusoap_base
                     $this->incoming_headers[$header_name] = trim($arr[1]);
                     if ($header_name == 'set-cookie') {
                         // TODO: allow multiple cookies from parseCookie
-                        $cookie = $this->parseCookie(trim($arr[1]));
+                        $cookie = $this->scopeCookie($this->parseCookie(trim($arr[1])));
                         if ($cookie) {
                             $this->incoming_cookies[] = $cookie;
                             $this->debug('found cookie: ' . $cookie['name'] . ' = ' . $cookie['value']);
@@ -3382,7 +3382,7 @@ class soap_transport_http extends nusoap_base
                     $this->incoming_headers[$header_name] = trim($arr[1]);
                     if ($header_name == 'set-cookie') {
                         // TODO: allow multiple cookies from parseCookie
-                        $cookie = $this->parseCookie(trim($arr[1]));
+                        $cookie = $this->scopeCookie($this->parseCookie(trim($arr[1])));
                         if ($cookie) {
                             $this->incoming_cookies[] = $cookie;
                             $this->debug('found cookie: ' . $cookie['name'] . ' = ' . $cookie['value']);
@@ -3605,6 +3605,33 @@ class soap_transport_http extends nusoap_base
           );
         }
         return array ();
+    }
+
+    /**
+     * bind a received cookie to the host that sent it (RFC 6265 5.3)
+     *
+     * @param    array $cookie parsed cookie
+     * @return   array cookie bound to the current host, or empty array to reject it
+     * @access   public
+     */
+    function scopeCookie($cookie)
+    {
+        if (!$cookie) {
+            return array();
+        }
+        $host = strtolower($this->host);
+        if ($cookie['domain'] === '') {
+            // host-only cookie: send it back only to the host that set it
+            $cookie['domain'] = $host;
+            return $cookie;
+        }
+        $domain = strtolower(ltrim($cookie['domain'], '.'));
+        $isIp = filter_var(trim($host, '[]'), FILTER_VALIDATE_IP) !== false;
+        if ($host !== $domain && ($isIp || substr($host, -strlen($domain) - 1) !== '.' . $domain)) {
+            $this->debug('reject cookie for domain ' . $cookie['domain'] . ' set by host ' . $host);
+            return array();
+        }
+        return $cookie;
     }
 
     /**

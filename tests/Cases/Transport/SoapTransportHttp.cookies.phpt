@@ -128,3 +128,22 @@ Toolkit::test(static function (): void {
 	Assert::same('root=1; ', (new soap_transport_http('http://example.com/APP/service.php'))->getCookiesForRequest($cookies));
 	Assert::same('root=1; ', (new soap_transport_http('http://example.com'))->getCookiesForRequest($cookies));
 });
+
+// Test scopeCookie binds host-only cookies to the sending host and rejects a foreign Domain
+Toolkit::test(static function (): void {
+	$http = new soap_transport_http('http://a.example.com/');
+	$hostOnly = $http->scopeCookie($http->parseCookie('SID=1'));
+
+	Assert::same('a.example.com', $hostOnly['domain']);
+	Assert::same('example.com', $http->scopeCookie($http->parseCookie('SID=1; Domain=example.com'))['domain']);
+	Assert::same([], $http->scopeCookie($http->parseCookie('SID=1; Domain=b.example.org')));
+	Assert::same('SID=1; ', $http->getCookiesForRequest([$hostOnly]));
+
+	$other = new soap_transport_http('http://b.example.org/');
+	Assert::same('', $other->getCookiesForRequest([$hostOnly]));
+
+	// IP hosts only match exactly
+	$ip = new soap_transport_http('http://10.0.0.1/');
+	Assert::same([], $ip->scopeCookie($ip->parseCookie('SID=1; Domain=0.0.1')));
+	Assert::same('10.0.0.1', $ip->scopeCookie($ip->parseCookie('SID=1; Domain=10.0.0.1'))['domain']);
+});

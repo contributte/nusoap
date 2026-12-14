@@ -161,7 +161,7 @@ Toolkit::test(static function (): void {
 	[
 		'name' => 'SID',
 		'value' => 'abc123',
-		'domain' => '',
+		'domain' => 'soap.invalid',
 		'path' => '/',
 		'expires' => '',
 		'secure' => false,
