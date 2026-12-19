@@ -3341,10 +3341,18 @@ class soap_transport_http extends nusoap_base
             while ($this->isSkippableCurlHeader($data)) {
                 $this->debug("Found HTTP header to skip");
                 if ($pos = strpos($data, "\r\n\r\n")) {
-                    $data = ltrim(substr($data, $pos));
+                    $rest = ltrim(substr($data, $pos));
                 } elseif ($pos = strpos($data, "\n\n")) {
-                    $data = ltrim(substr($data, $pos));
+                    $rest = ltrim(substr($data, $pos));
+                } else {
+                    break;
                 }
+                // only skip when another HTTP response follows, otherwise the
+                // skipped header is the final response (e.g. 401 with an HTML body)
+                if (strncmp($rest, 'HTTP/', 5) !== 0) {
+                    break;
+                }
+                $data = $rest;
             }
 
             if ($data == '') {
